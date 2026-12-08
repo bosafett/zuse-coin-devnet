@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZUSE devnet dashboard (test only)</title>
+<style>
+  :root { --bg:#0b1220; --card:#121c30; --line:#24324f; --text:#e8eefc; --mute:#9fb0d0; --warn:#f5b700; --bad:#ff6b6b; }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui,Segoe UI,Arial,sans-serif }
+  .banner { background:var(--warn); color:#0b1220; font-weight:800; text-align:center; padding:10px; letter-spacing:.04em }
+  main { max-width:900px; margin:0 auto; padding:20px 16px 60px }
+  h1 { margin:.2em 0 0 } .sub { color:var(--mute); margin:0 0 20px }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin:12px 0 }
+  .card h2 { font-size:13px; text-transform:uppercase; letter-spacing:.08em; color:var(--mute); margin:0 0 8px }
+  .row { display:flex; gap:12px; padding:5px 0; border-top:1px solid var(--line); flex-wrap:wrap }
+  .row:first-of-type { border-top:0 }
+  .k { width:170px; color:var(--mute) } .v { flex:1; word-break:break-all; font-family:ui-monospace,Menlo,Consolas,monospace }
+  .err { color:var(--bad) } a { color:#6cb6ff }
+  .ok { color:#5fd38d }
+  button { background:#1b2a48; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 12px; cursor:pointer }
+</style>
+</head>
+<body>
+<div class="banner">DEVNET TEST ONLY &mdash; NO REAL VALUE &mdash; MEME / COLLECTIBLE, NO UTILITY, NO PROFIT PROMISE</div>
+<main>
+  <h1>Zuse Coin (ZUSE)</h1>
+  <p class="sub">Read-only view. Live data from Solana devnet RPC. No wallet connection, no keys, no trading. <button id="refresh">Refresh</button> <span id="stamp"></span></p>
+  <div class="card"><h2>Token</h2><div id="token"></div></div>
+  <div class="card"><h2>Authorities</h2><div id="auth"></div></div>
+  <div class="card"><h2>Payer wallet</h2><div id="payer"></div></div>
+  <div class="card"><h2>Recent transactions for the mint</h2><div id="txs"></div></div>
+</main>
+<script>
+// Public addresses only. Devnet RPC is hard-coded: there is no mainnet path.
+const RPC = "https://api.devnet.solana.com";
+const MINT = "Cky5TtVHsLhEmH29mPcW4zyaUsnUqkJQ7f29ySPgvFy4";
+const PAYER = "62gMorRdtHFbL7aXv8FbWDgapjTz6gyCzyaaTuCE9MoL";
+const META_PROGRAM = "metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s";
+const META_ADDR = "CWFDF9Kw1zuVaXYDC7WvYt7xVoq7KVyMPA2wxdFPE95T"; // PDA of [metadata, program, mint]; verified in token.json
+const ex = (t, id) => `https://explorer.solana.com/${t}/${id}?cluster=devnet`;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+async function rpc(method, params) {
+  const r = await fetch(RPC, { method:"POST", headers:{"content-type":"application/json"},
+    body: JSON.stringify({ jsonrpc:"2.0", id:1, method, params }) });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const j = await r.json();
+  if (j.error) throw new Error(j.error.message);
+  return j.result;
+}
+const row = (k, v) => `<div class="row"><div class="k">${k}</div><div class="v">${v}</div></div>`;
+const fail = (e) => `<span class="err">failed: ${esc(e.message || e)}</span>`;
+const addr = a => `<a href="${ex('address', a)}" target="_blank" rel="noopener">${esc(a)}</a>`;
+
+function parseMeta(b64) {
+  const d = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const dv = new DataView(d.buffer); let o = 65; const dec = new TextDecoder();
+  const str = () => { const n = dv.getUint32(o, true); o += 4; const s = dec.decode(d.slice(o, o + n)); o += n; return s.replace(/\0+$/, ""); };
+  return { name: str(), symbol: str(), uri: str() };
+}
+
+async function load() {
+  $("stamp").textContent = "loading…";
+  const [mintInfo, supply, meta, bal, sigs] = await Promise.allSettled([
+    rpc("getAccountInfo", [MINT, { encoding:"jsonParsed" }]),
+    rpc("getTokenSupply", [MINT]),
+    rpc("getAccountInfo", [META_ADDR, { encoding:"base64" }]),
+    rpc("getBalance", [PAYER]),
+    rpc("getSignaturesForAddress", [MINT, { limit: 10 }]),
+  ]);
+
+  let h = "";
+  try { const m = parseMeta(meta.value.value.data[0]); h += row("Name", esc(m.name)) + row("Symbol", esc(m.symbol)) + row("Metadata URI", `<a href="${esc(m.uri)}" target="_blank" rel="noopener">${esc(m.uri)}</a>`); }
+  catch (e) { h += row("Name / symbol", fail(meta.reason || e)); }
+  h += row("Mint address", addr(MINT));
+  if (supply.status === "fulfilled") { const s = supply.value.value; h += row("Supply", Number(s.uiAmountString).toLocaleString("en-US") + " ZUSE") + row("Decimals", s.decimals); }
+  else h += row("Supply / decimals", fail(supply.reason));
+  $("token").innerHTML = h;
+
+  try { const i = mintInfo.value.value.data.parsed.info;
+    $("auth").innerHTML = row("Mint authority", i.mintAuthority ? addr(i.mintAuthority) : "none (fixed supply)") +
+      row("Freeze authority", i.freezeAuthority ? addr(i.freezeAuthority) : "none"); }
+  catch (e) { $("auth").innerHTML = fail(mintInfo.reason || e); }
+
+  $("payer").innerHTML = row("Address", addr(PAYER)) + (bal.status === "fulfilled"
+    ? row("Balance", (bal.value.value / 1e9).toFixed(6) + " devnet SOL (no real value)") : row("Balance", fail(bal.reason)));
+
+  if (sigs.status === "fulfilled") {
+    $("txs").innerHTML = sigs.value.length ? sigs.value.map(s =>
+      row(s.blockTime ? new Date(s.blockTime * 1000).toISOString().replace("T"," ").slice(0,19) + " UTC" : "time n/a",
+        `<a href="${ex('tx', s.signature)}" target="_blank" rel="noopener">${esc(s.signature.slice(0,24))}…</a> ` +
+        (s.err ? `<span class="err">failed</span>` : `<span class="ok">${esc(s.confirmationStatus || "ok")}</span>`))).join("")
+      : "No transactions found.";
+  } else $("txs").innerHTML = fail(sigs.reason);
+  $("stamp").textContent = "updated " + new Date().toLocaleTimeString();
+}
+$("refresh").onclick = load; load();
+</script>
+</body>
+</html>
