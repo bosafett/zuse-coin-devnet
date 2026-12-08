@@ -3,7 +3,7 @@
 //        METADATA_URI=https://... node create-zuse.mjs --execute
 import fs from "fs";
 import {
-  Connection, Keypair, PublicKey, SystemProgram, Transaction, sendAndConfirmTransaction,
+  Connection, Keypair, PublicKey, SystemProgram, Transaction,
 } from "@solana/web3.js";
 import {
   MINT_SIZE, TOKEN_PROGRAM_ID, createInitializeMint2Instruction, getMinimumBalanceForRentExemptMint,
@@ -47,7 +47,18 @@ const tx = new Transaction().add(
   createAssociatedTokenAccountInstruction(payer.publicKey, ata, payer.publicKey, mint.publicKey),
   createMintToInstruction(mint.publicKey, ata, payer.publicKey, SUPPLY),
 );
-const sig = await sendAndConfirmTransaction(conn, tx, [payer, mint]);
+// Send, then poll over HTTP. (sendAndConfirmTransaction needs a websocket, which some proxies block.)
+const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash();
+tx.recentBlockhash = blockhash; tx.feePayer = payer.publicKey; tx.sign(payer, mint);
+const sig = await conn.sendRawTransaction(tx.serialize());
+console.log("sent", sig);
+for (let i = 0; ; i++) {
+  const st = (await conn.getSignatureStatuses([sig])).value[0];
+  if (st?.err) throw new Error("tx failed: " + JSON.stringify(st.err));
+  if (st?.confirmationStatus === "confirmed" || st?.confirmationStatus === "finalized") break;
+  if (i % 5 === 4 && (await conn.getBlockHeight()) > lastValidBlockHeight) throw new Error("tx expired; check signature " + sig);
+  await new Promise(r => setTimeout(r, 2000));
+}
 
 // Verify from chain
 const m = await getMint(conn, mint.publicKey);
