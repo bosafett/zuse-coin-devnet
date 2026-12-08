@@ -7,7 +7,8 @@
     "dry-run": "node create-zuse.mjs",
     "verify": "node verify.mjs",
     "send-test": "node send-test.mjs",
-    "update-uri": "node update-uri.mjs"
+    "update-uri": "node update-uri.mjs",
+    "practice-revoke": "node practice-revoke.mjs"
   },
   "keywords": [],
   "author": "",

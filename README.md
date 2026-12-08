@@ -36,6 +36,9 @@ Open `https://explorer.solana.com/address/<MINT>?cluster=devnet` (or `https://so
 ## Send test tokens
 `node send-test.mjs <devnet wallet address>` sends 1,000,000 ZUSE (devnet) and creates the recipient token account if needed. Use a Phantom wallet set to Devnet.
 
+## Practice revoking mint authority (devnet)
+`npm run practice-revoke` makes a throwaway mint, revokes its mint authority, and proves extra minting fails. It does NOT touch real ZUSE. Revoking is irreversible on any mint.
+
 ## Update metadata URI
 `NEW_URI=https://.../zuse-coin.json node update-uri.mjs` (dry run) then add `--execute`. Needs the payer to be the update authority. Devnet only.
 
