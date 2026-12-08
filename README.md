@@ -36,6 +36,12 @@ Open `https://explorer.solana.com/address/<MINT>?cluster=devnet` (or `https://so
 ## Send test tokens
 `node send-test.mjs <devnet wallet address>` sends 1,000,000 ZUSE (devnet) and creates the recipient token account if needed. Use a Phantom wallet set to Devnet.
 
+## Update metadata URI
+`NEW_URI=https://.../zuse-coin.json node update-uri.mjs` (dry run) then add `--execute`. Needs the payer to be the update authority. Devnet only.
+
+## Metadata
+`metadata/zuse-coin.json` and `metadata/logo.png` are served from `main` via raw.githubusercontent.com. Do not delete or rename them: wallets read them through the on-chain URI.
+
 ## Dashboard (read-only)
 ```
 cd dashboard && python3 -m http.server 8080   # open http://localhost:8080
@@ -46,5 +52,4 @@ Reads live from devnet RPC. No wallet connect, no keys, no trading.
 If Node cannot reach devnet, use `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=<ca bundle>`.
 
 ## Not done / next
-- Final logo (current one is a labelled placeholder).
 - Mainnet is NOT approved. See `docs/MAINNET_READINESS.md`.
