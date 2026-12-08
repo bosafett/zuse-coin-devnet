@@ -1,7 +1,7 @@
 {
   "name": "Zuse Coin",
   "symbol": "ZUSE",
-  "description": "Zuse Coin (ZUSE) is a meme and collectible token on Solana devnet. Test only. It has no monetary value, no utility, and no promise of profit, revenue share, or any rights in Zuse Holdings LLC. Placeholder logo.",
+  "description": "Zuse Coin (ZUSE) is a meme and collectible token on Solana devnet. Test only. It has no monetary value, no utility, and no promise of profit, revenue share, or any rights in Zuse Holdings LLC.",
   "image": "https://raw.githubusercontent.com/bosafett/zuse-coin-devnet/ccr-37e874d5-t7nzl6/metadata/logo.png",
   "external_url": "",
   "properties": { "files": [{ "uri": "https://raw.githubusercontent.com/bosafett/zuse-coin-devnet/ccr-37e874d5-t7nzl6/metadata/logo.png", "type": "image/png" }], "category": "image" }
